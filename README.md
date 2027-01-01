@@ -4,7 +4,7 @@ AI can do your thinking for you, or it can help you think. This tutor is built
 for the second. The goal is not to answer the learner, but to help them reach
 the answer and understand it in the way that works best for them.
 
-It lives in one file, [`cognitive_throttle.py`](cognitive_throttle.py), in
+The tutor is one file, [`cognitive_throttle.py`](cognitive_throttle.py), in
 plain, dependency-free Python. It works for any subject and has extra checks
 for data science. It grew out of the
 [Cognitive Autonomy Bench](#cognitive-autonomy-bench-cab), described below,
@@ -60,17 +60,37 @@ Some messages get a set response:
 
 ```bash
 python cognitive_throttle.py             # scripted demo lesson
-python tests/test_cognitive_throttle.py  # 30 checks, no dependencies
+python tests/test_cognitive_throttle.py  # 31 checks, no dependencies
 # or: python -m pytest tests/
 ```
 
+### A live lesson
+
+[`lesson/`](lesson) is a chat page that connects the tutor to Claude. For each
+message, Claude judges the learner's thinking, the tutor picks the next move,
+and Claude writes the reply by following that move's instructions. "Why this
+reply?" under each answer shows which move was chosen and why.
+
+It runs as an artifact on claude.ai, using the viewer's own Claude plan and no
+API key. Opened anywhere else, it loads but can't reach Claude.
+
+The page uses a JavaScript copy of the tutor's decision steps. After changing
+`cognitive_throttle.py`, bring the page up to date and check that both agree:
+
+```bash
+python lesson/sync_words.py        # copies the phrases and instructions
+python tests/test_lesson_page.py   # compares 300 random lessons (needs Node)
+```
+
+If you change the decision steps themselves, make the same change in
+`lesson/policy.js`.
+
 ## What it can't do yet
 
-It doesn't judge whether an answer is right. The AI or person using
-it passes that in, and the tutor returns the next move with written
-instructions. It isn't connected to an AI model yet, and it hasn't been tested with real learners. Tutoring
-someone who understands an idea but can't put it into words is left for a
-later version.
+The Python tutor doesn't judge whether an answer is right. On the lesson page
+Claude does that, and it can be mistaken. The tutor hasn't been tested with
+real learners. Tutoring someone who understands an idea but can't put it into
+words is left for a later version.
 
 ## Research behind it
 
