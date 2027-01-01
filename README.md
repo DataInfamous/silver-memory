@@ -100,66 +100,23 @@ designed to surface through population variables.
 
 ## Reference Implementation: Cognitive Throttle
 
-The downstream application above has a reference implementation in this
-repo: [`cognitive_throttle.py`](cognitive_throttle.py) — the
-adaptive-tutoring policy CAB is designed to inform, written as plain,
-dependency-free Python.
+[`cognitive_throttle.py`](cognitive_throttle.py) is the reference
+implementation of that application, in plain, dependency-free Python. The
+goal is not to answer the learner, but to help them reach the answer and
+understand it in the way that works best for them.
 
 CAB reads reliance from canary × affect after the fact. The throttle reads
-the same spectrum live — attempt shown × frustration — and answers it with
-a response mode:
+the same spectrum live, from attempt shown × frustration, and picks the next
+move:
 
-| Attempt | Frustration | Mode |
-|---------|-------------|------|
-| No  | No  | Push back first — one question pointing at the concept |
-| No  | Yes | Scaffold — the smallest unblocking piece |
-| Yes | Yes | Encourage + light hint — protect the productive struggle |
-| Yes | No  | Verify only — confirm or gently correct |
+| Attempt | Frustration | Next move |
+|---------|-------------|-----------|
+| No  | No  | Ask one question that points at the concept |
+| No  | Yes | Break off the smallest step that gets them moving |
+| Yes | Yes | Credit the work and give one light hint |
+| Yes | No  | Check the work and let them fix it |
 
-Above the table sits a **Priority-0 override**: burnout and
-executive-dysfunction signals (exhaustion language, a fragmentation
-drop-off in message length, a pressured repeat request, a severe
-first-step stall) remove all friction — direct answer, one action, no
-nudges — because genuine incapacity is never overreliance. The user can
-also move the throttle directly with **"shift up" / "shift down"**
-levers, and explicit overrides ("just tell me", time pressure, factual
-lookups, repeated questions) always answer directly. A "don't know where
-to start" block is read as a structural scaffolding need, not avoidance.
-
-The signal detectors are transparent keyword/structure heuristics — in
-production the same signals are read from the conversation itself. Here
-they are explicit so the policy can be tested and argued with:
-
-```bash
-python cognitive_throttle.py             # scripted demo conversation
-python tests/test_cognitive_throttle.py  # 19 checks, no dependencies
-# or: python -m pytest tests/
-```
-
-### The ds-tutor fork
-
-[`ds_tutor.py`](ds_tutor.py) is the data-science-scoped fork of the same
-engine — an independent copy, deliberately not kept in sync. It differs
-in exactly two places: a **topic gate** (it activates only on
-data-science / coursework questions — statistics, ML, data work, SQL —
-and stays inactive outside that scope), and the **pitfall set**, which
-is the data-science one instead of the general list: p-hacking,
-mishandled censoring, unchecked proportional-hazards assumptions, and
-misread Kaplan-Meier curves. Its Priority-0 override, reliance triage,
-and shift levers behave exactly as above, and topic stickiness keeps a
-study session in scope so short follow-ups are still protected.
-
-```bash
-python ds_tutor.py                       # scripted demo, incl. the gate
-python tests/test_ds_tutor.py            # 14 checks, no dependencies
-```
-
-### The stretch tutor
-
-[`stretch_tutor.py`](stretch_tutor.py) builds on the throttle for teaching.
-The goal is not to answer the learner, but to help them reach the answer and
-understand it in the way that works best for them. It reuses the attempt ×
-frustration table and adds four things:
+Around the table:
 
 1. **Thinking is the default.** Tiredness, a deadline or "just tell me" make
    the next step smaller or the help stronger. They don't lead straight to
@@ -175,13 +132,19 @@ frustration table and adds four things:
    then uses it on a new case. The new case decides, so clumsy wording never
    counts against them.
 
-**How it differs from the throttle.** The throttle's Priority-0 override
-removes all friction and answers directly, and that file is unchanged. The
-stretch tutor lowers the effort instead:
+The learner can also say **"shift up"** for more challenge or
+**"shift down"** for more support. No lever reaches the answer.
 
-| Learner signal | Throttle | Stretch tutor |
+**What changed from the first version.** The first throttle had a Priority-0
+override: signs of burnout removed all friction and gave a direct answer, on
+the principle that genuine incapacity is never overreliance. This version
+keeps the principle that a worn-out learner should not be pushed, but lowers
+the effort instead of handing over the answer.
+
+| Learner signal | First version | This version |
 |---|---|---|
 | Exhausted | Direct answer | A break, a saved place and one tiny optional step |
+| Messages suddenly get short | Direct answer | Ignored, since short replies are normal in a lesson |
 | "Just tell me" | Direct answer | A worked example with different numbers; the answer if they ask again |
 | Short on time | Direct answer | A worked example with different numbers |
 | Repeats the question | Direct answer | A smaller step and another kind of explanation |
@@ -211,8 +174,28 @@ later version.
   adjusting. It never labels anyone a "visual learner".
 
 ```bash
-python stretch_tutor.py                  # scripted demo lesson
-python tests/test_stretch_tutor.py       # 22 checks, no dependencies
+python cognitive_throttle.py             # scripted demo lesson
+python tests/test_cognitive_throttle.py  # 27 checks, no dependencies
+# or: python -m pytest tests/
+```
+
+### The ds-tutor fork
+
+[`ds_tutor.py`](ds_tutor.py) is a data-science-scoped fork of the
+**first version** of the throttle — an independent copy, deliberately not
+kept in sync, so it still gives direct answers on burnout. It differs from
+that first version in exactly two places: a **topic gate** (it activates only on
+data-science / coursework questions — statistics, ML, data work, SQL —
+and stays inactive outside that scope), and the **pitfall set**, which
+is the data-science one instead of the general list: p-hacking,
+mishandled censoring, unchecked proportional-hazards assumptions, and
+misread Kaplan-Meier curves. Its Priority-0 override, reliance triage,
+and shift levers behave as they did in that version, and topic stickiness keeps a
+study session in scope so short follow-ups are still protected.
+
+```bash
+python ds_tutor.py                       # scripted demo, incl. the gate
+python tests/test_ds_tutor.py            # 14 checks, no dependencies
 ```
 
 ---
