@@ -187,6 +187,13 @@ def test_what_if_is_noticed_without_a_judgment():
         is Move.EXPLORE
 
 
+def test_asking_for_another_explanation_is_not_an_idea_of_their_own():
+    d = started().decide("can you explain it another way?")
+    assert d.move is Move.SMALLER_STEP
+    assert d.explain_with is Explain.PICTURE
+    assert started().decide("I did it another way").move is Move.EXPLORE
+
+
 # --- checking understanding ---------------------------------------------------
 
 def reached_answer():

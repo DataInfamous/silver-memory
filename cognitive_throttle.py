@@ -224,6 +224,12 @@ LOOKUP_RE = re.compile(
     r"^\s*(define\b|what does [\w\- ]+ mean\b|(what is|what's|whats) "
     r"(an?\b|the (formula|definition|name|function|syntax)\b))")
 
+# "Explain it another way" means the last explanation did not land. It is not
+# the same as "I did it another way", which is an idea of their own.
+OTHER_WAY_RE = re.compile(
+    r"\b(explain|say|show|put|try|tell)\b[\w ]{0,20}"
+    r"\b(another|a different|some other) way\b")
+
 # Signs that the learner is branching off on an idea of their own.
 OWN_IDEA_PHRASES = ["what if", "another way", "a different way", "reminds me",
                     "is it like", "it's like", "could we also",
@@ -280,8 +286,9 @@ def read_message(message: str, earlier: list[str]) -> Reading:
     """Read one message. Short replies are normal here, so length is ignored."""
     text = message.lower().replace("\u2019", "'")   # phones type curly quotes
 
+    wants_other_way = bool(OTHER_WAY_RE.search(text))
     # Only questions count as repeats. Two fill-in answers often look alike.
-    repeated = _has_phrase(text, REPEAT_PHRASES) or (
+    repeated = wants_other_way or _has_phrase(text, REPEAT_PHRASES) or (
         "?" in text and any(_jaccard(text, old) >= 0.45 for old in earlier))
 
     refuses_answer = bool(NO_ANSWER_RE.search(text))
@@ -309,7 +316,8 @@ def read_message(message: str, earlier: list[str]) -> Reading:
         refuses_answer=refuses_answer,
         short_on_time=_has_phrase(text, TIME_PRESSURE_PHRASES),
         lookup=bool(LOOKUP_RE.match(text)) and not re.search(r"\d", text),
-        own_idea=_has_phrase(text, OWN_IDEA_PHRASES),
+        own_idea=(_has_phrase(text, OWN_IDEA_PHRASES)
+                  and not wants_other_way),
         lever=lever,
         hold_lever=_has_phrase(text, LEVER_HOLD_PHRASES),
         reset_lever=_has_phrase(text, BACK_TO_NORMAL_PHRASES),
@@ -449,7 +457,7 @@ class CognitiveThrottle:
         self.tried = {self.explain_with}
 
     def decide(self, message: str,
-                   assessment: Assessment = Assessment.NOT_JUDGED) -> Decision:
+               assessment: Assessment = Assessment.NOT_JUDGED) -> Decision:
         """Choose the next move for one learner message."""
         if self.stage is Stage.UNDERSTOOD:
             self.new_problem()

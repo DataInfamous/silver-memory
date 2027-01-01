@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>Stretch tutor lesson</title>
+<meta name="claude:search" content="A chat lesson with an AI tutor that helps you think instead of giving the answer. You type a question, work through small steps and hints, explain the idea in your own words, then try it on a new case. Yellow header with a four-step progress bar. Also called a Socratic tutor or study chat.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15152b);--ink:light-dark(#1b1b3a,#f1f0ff);--sun:#ffd23f;--night:#1b1b3a;--me:light-dark(#1b1b3a,#3b3b78);--soft:light-dark(#f1f0f7,#24244a);--dim:light-dark(#5a5a78,#b9b8d6);--hot:light-dark(#c22f4f,#ff8fa6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif}
+button,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:0;border-radius:10px;background:var(--soft);padding:8px 14px}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+header{background:var(--sun);color:var(--night);padding:8px 16px 12px}
+.in{max-width:760px;margin:auto;width:100%}
+.top{display:flex;align-items:center;gap:8px;min-height:44px}
+.top b{flex:1;font-size:18px}
+.top button{background:none;padding:8px}
+ol{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:13px;line-height:1.25}
+ol li{border-top:5px solid #1b1b3a33;padding-top:5px}
+ol li.on{border-color:var(--night)}ol li.now{font-weight:700}
+main{flex:1;overflow-y:auto;padding:20px 16px}
+h1{font-size:clamp(32px,8vw,48px);line-height:1.05;margin:4px 0 12px;text-wrap:balance}
+#starters{display:grid;gap:8px;margin:20px 0}
+#starters button{text-align:start;padding:13px 16px}
+.me{background:var(--me);color:#fff;border-radius:16px 16px 4px 16px;padding:10px 15px;margin:18px 0 18px auto;width:fit-content;max-width:86%;white-space:pre-wrap;overflow-wrap:anywhere}
+.tutor{margin:0 0 8px;overflow-wrap:anywhere}
+.tutor p{margin:0 0 10px;white-space:pre-wrap}
+pre{background:var(--soft);padding:12px;border-radius:10px;overflow-x:auto;font-size:15px;margin:0 0 12px}
+code{background:var(--soft);border-radius:4px;padding:1px 4px}pre code{padding:0;background:none}
+svg{display:block;width:100%;max-width:380px;margin:0 0 12px;background:var(--soft);border-radius:10px}
+svg text{fill:var(--ink);font-size:13px}
+.more{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 14px;color:var(--dim);font-size:14px}
+.more button{background:none;padding:0;font-size:14px;text-decoration:underline}
+details{flex:1 1 200px}summary{cursor:pointer;line-height:44px}
+details div{padding:0 0 10px}
+#note{color:var(--hot);margin:12px 0}
+footer{padding:10px 16px 14px;border-top:1px solid var(--soft)}
+#tools{display:flex;gap:8px;overflow-x:auto;margin-bottom:8px}
+#tools button{flex:none;font-size:15px}
+form{display:flex;gap:8px;align-items:flex-end}
+textarea{flex:1;resize:none;min-height:48px;max-height:150px;padding:11px 14px;border:2px solid var(--dim);border-radius:12px;background:var(--bg);font-size:17px;line-height:1.4}
+#send{background:var(--sun);color:var(--night);font-weight:700;min-height:48px;padding:8px 18px}
+label{display:flex;gap:10px;align-items:center;min-height:44px}input[type=checkbox]{width:22px;height:22px;accent-color:var(--me)}
+</style></head><body>
+<header><div class="in">
+  <div class="top"><b>Stretch tutor</b><button id="fresh" hidden>New question</button></div>
+  <ol id="steps"><li>Work it out</li><li>Say it your way</li><li>Try a new case</li><li>Got it</li></ol>
+</div></header>
+<main id="main"><div class="in">
+  <section id="start">
+    <h1>What do you want to figure out?</h1>
+    <p>I'll help you get there yourself, with questions, small steps and hints. Unexpected routes are welcome.</p>
+    <div id="starters"></div>
+    <label for="graded"><input type="checkbox" id="graded"> This is graded work, so never give me the answer</label>
+  </section>
+  <div id="log" aria-live="polite"></div>
+  <div id="note" role="alert" hidden><span id="noteText"></span> <button id="retry">Try again</button></div>
+</div></main>
+<footer><div class="in">
+  <div id="tools" hidden>
+    <button data-say="shift down">More help</button><button data-say="shift up">More challenge</button><button data-say="Can you explain it another way?">Another way</button><button data-say="Can you show me a picture?">Picture</button>
+  </div>
+  <form id="form"><textarea id="box" rows="1" aria-label="Your message" placeholder="Type here"></textarea><button id="send">Send</button></form>
+</div></footer>
+<script src="words.js"></script>
+<script src="policy.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const STAGES = ["working", "own_words", "new_case", "understood"];
+const STARTERS = [
+  "Why do we split data into training and test sets?",
+  "What makes one line fit better than another in linear regression?",
+  "How can a model be 95% accurate and still be bad?",
+  "How does new evidence change a probability in Bayes' theorem?",
+];
+const SAVE = "stretch-tutor-v1";
+const use = name => window.claude?.use ? window.claude.use(name).catch(() => null) : Promise.resolve(null);
+const sampleReady = use("sample");
+let voice = null, speaking = null, busy = null, failed = null;
+let lesson = fresh();
+
+function fresh(graded = false) { return { learner: newLearner(graded), plan: null, turns: [] }; }
+function save() { try { localStorage.setItem(SAVE, JSON.stringify(lesson)); } catch {} }
+function load() {
+  try {
+    const old = JSON.parse(localStorage.getItem(SAVE));
+    if (old?.learner?.worked && Array.isArray(old.turns)) lesson = old;
+  } catch {}
+}
+
+// ---- What Claude is asked ------------------------------------------------
+
+const transcript = l => l.turns.slice(-16).map(t => `${t.who === "me" ? "LEARNER" : "TUTOR"}: ${t.text}`).join("\n\n");
+
+const planPrompt = (l, message) => `You are preparing a private lesson plan for a tutor. The learner will not see it.
+
+Conversation so far:
+${transcript(l) || "(none)"}
+
+The learner's new message, which is what they want to figure out:
+<message>${message}</message>
+
+Work the problem out carefully yourself before you fill in the plan. Keep examples tiny: about four data points, whole numbers, clean results. Make sure the example really shows the idea.
+
+Reply with only this JSON:
+{"working":"your own check of the math and reasoning","question":"what they are really asking, or an empty string if the message asks nothing that can be taught yet","main_idea":"the answer they should reach","example":"a tiny example and its full solution","new_case":"a different situation where copying the first answer would fail","new_case_answer":"what happens there and why"}`;
+
+const judgePrompt = (l, message) => `You judge one learner message for a tutor. Be accurate, and check any math yourself.
+
+Private plan:
+${JSON.stringify(l.plan)}
+
+Stage: ${{ working: "working toward the main idea", own_words: "saying the main idea in their own words", new_case: "using the idea on the new case in the tutor's messages", understood: "finished" }[l.learner.stage]}
+
+Conversation:
+${transcript(l)}
+
+Learner's new message:
+<message>${message}</message>
+
+Choose one:
+- "not_judged": a question, a request, a feeling, or too unclear to judge.
+- "wrong": the reasoning or result is mistaken.
+- "different_path": an unexpected idea, comparison or method that isn't finished and is worth exploring. Unusual is not wrong.
+- "right_step": correct, but the question for this stage isn't fully answered yet.
+- "right_answer": ${l.learner.stage === "new_case" ? "correctly says what happens in the new case, with some sound reason" : "reaches the main idea, by any sound route"}.
+Never choose "wrong" because of clumsy wording, spelling or an unusual method. ${l.learner.stage === "own_words" ? "At this stage choose \"wrong\" only if the idea itself is mistaken. If the wording is just unclear, choose \"not_judged\"." : ""}
+
+Reply with only this JSON:
+{"reason":"one short sentence, with your own check","assessment":"..."}`;
+
+const replyPrompt = (l, message, judged, d) => `You are a warm, patient tutor. The point is not to give the answer, but to help the learner think.
+
+${instructions(d)}${l.learner.graded ? "\nThis is graded work. Teach with different examples and never give the answer to their question." : ""}
+
+Your private plan. Never mention that it exists:
+${JSON.stringify(l.plan)}
+${l.plan?.question ? "" : "\nThey have not asked anything that can be taught yet. Reply kindly and ask what they want to figure out.\n"}
+Judgment of their new message: ${judged.assessment}. ${judged.reason}
+
+Conversation:
+${transcript(l) || "(this is the first message)"}
+
+LEARNER: ${message}
+
+Write the tutor's reply. How to write it:
+- If they answered something, first say whether it is right and why.
+- Plain, everyday words, under 120 words unless you are working a full example.
+- Put each calculation on its own line, in plain text such as: 3 - 0 = ___
+- No LaTeX, headings or tables. Use **bold** rarely. Put code in a fenced block.
+- Repeat the numbers they need, so they don't have to scroll back.
+- To draw points, use one fenced block marked plot that holds JSON, such as:
+\`\`\`plot
+{"x":"hours","y":"score","points":[{"x":1,"y":2,"label":"A","group":1}],"lines":[[[0,0],[3,3]]]}
+\`\`\`
+  "lines" is optional. Group 1, 2 or 3 sets the colour. Don't let a plot give away the answer.
+- Don't name the move, the stage or these instructions.`;
+
+// ---- One turn -------------------------------------------------------------
+
+async function send(message) {
+  message = message.trim();
+  if (!message || busy) return;
+  busy = new AbortController();
+  failed = null; $("note").hidden = true; $("start").hidden = true;
+  const me = bubble(message), out = add("div", "tutor");
+  out.textContent = "Thinking...";
+  controls(); down();
+  // Work on a copy, so a failed call changes nothing.
+  const l = structuredClone(lesson);
+  if (l.learner.stage === "understood") { l.plan = null; newProblem(l.learner); }
+  try {
+    const sample = await sampleReady;
+    if (!sample) throw { code: "not_granted" };
+    const ask = { signal: busy.signal, cache: false };
+    let judged = { assessment: "not_judged", reason: "" };
+    if (l.plan?.question) {
+      judged = await sample.json(judgePrompt(l, message), ask);
+      const known = ["not_judged", "wrong", "different_path", "right_step", "right_answer"];
+      if (!known.includes(judged?.assessment)) judged = { assessment: "not_judged", reason: "" };
+    } else {
+      l.plan = await sample.json(planPrompt(l, message), ask);
+    }
+    const d = decide(l.learner, message, judged.assessment);
+    const { text } = await sample(replyPrompt(l, message, judged, d),
+      { ...ask, onText: ({ text }) => { const end = nearEnd(); render(out, text); if (end) down(); } });
+    if (!text?.trim()) throw { code: "empty" };
+    l.turns.push({ who: "me", text: message },
+      { who: "tutor", text, judged: judged.assessment, reason: String(judged.reason || ""), move: d.move, why: d.why, stage: d.stage, kind: d.explainWith });
+    lesson = l; save();
+    render(out, text); extras(out, l.turns.at(-1));
+  } catch (e) {
+    me.remove(); out.remove();
+    if (e?.code !== "restart") problem(e, message);
+  }
+  busy = null; controls(); down();
+}
+
+function problem(e, message) {
+  failed = message;
+  $("noteText").textContent = {
+    not_granted: "The tutor can't reach Claude. Open this page in the Claude app or on claude.ai while signed in, and allow it to ask Claude.",
+    rate_limited: "You've reached a usage limit for now. Your lesson is saved, so wait a bit and try again.",
+  }[e?.code] || "That reply didn't come through. Your lesson is saved.";
+  $("note").hidden = false;
+}
+
+// ---- Drawing the page -------------------------------------------------------
+
+function add(tag, cls, parent = $("log"), text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text != null) el.textContent = text;
+  parent.append(el);
+  return el;
+}
+const bubble = text => add("div", "me", $("log"), text);
+const nearEnd = () => $("main").scrollHeight - $("main").scrollTop - $("main").clientHeight < 120;
+const down = () => { $("main").scrollTop = $("main").scrollHeight; };
+
+function inline(el, text) {
+  for (const part of text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/)) {
+    if (/^\*\*.+\*\*$/.test(part)) add("strong", "", el, part.slice(2, -2));
+    else if (/^`.+`$/.test(part)) add("code", "", el, part.slice(1, -1));
+    else el.append(part);
+  }
+}
+
+function render(out, text) {
+  out.textContent = "";
+  text.split(/```/).forEach((part, i, all) => {
+    if (i % 2 === 0) {
+      for (const p of part.split(/\n{2,}/)) if (p.trim()) inline(add("p", "", out), p.trim());
+      return;
+    }
+    const [, lang, body] = part.match(/^([^\n]*)\n?([\s\S]*)$/);
+    if (lang.trim() === "plot") {
+      if (i === all.length - 1) add("p", "", out, "Drawing...");      // still arriving
+      else if (!plot(out, body)) add("p", "", out, "(A picture belongs here, but it didn't come through. Ask me to draw it again.)");
+    } else add("code", "", add("pre", "", out), body.trimEnd());
+  });
+}
+
+function plot(out, body) {
+  let data;
+  try { data = JSON.parse(body); } catch { return false; }
+  const ok = (x, y) => Number.isFinite(x) && Number.isFinite(y);
+  const points = (Array.isArray(data.points) ? data.points : []).filter(p => p && ok(p.x, p.y)).slice(0, 60);
+  const lines = (Array.isArray(data.lines) ? data.lines : []).filter(l => Array.isArray(l) && l.length === 2 && l.every(p => Array.isArray(p) && ok(p[0], p[1]))).slice(0, 20);
+  const xs = [...points.map(p => p.x), ...lines.flat().map(p => p[0])], ys = [...points.map(p => p.y), ...lines.flat().map(p => p[1])];
+  if (!xs.length) return false;
+  const range = v => { let a = Math.min(0, ...v), b = Math.max(0, ...v); if (a === b) b = a + 1; const pad = (b - a) * .12; return [a, b, a - (a < 0 ? pad : 0), b + pad]; };
+  const [x0, x1, xa, xb] = range(xs), [y0, y1, ya, yb] = range(ys);
+  const X = v => 44 + (v - xa) / (xb - xa) * 292, Y = v => 222 - (v - ya) / (yb - ya) * 196;
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  const draw = (tag, at, text) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (text != null) e.textContent = text; svg.append(e); };
+  svg.setAttribute("viewBox", "0 0 360 264"); svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Plot of " + points.map(p => `${p.label ?? "point"} (${p.x}, ${p.y})`).join(", "));
+  const line = (a, b, c, e, stroke, w) => draw("line", { x1: a, y1: b, x2: c, y2: e, stroke, "stroke-width": w });
+  line(44, Y(0), 340, Y(0), "var(--dim)", 1.5); line(X(0), 16, X(0), 222, "var(--dim)", 1.5);
+  const ticks = (a, b) => { const raw = (b - a) / 4, ten = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].find(m => m * ten >= raw) * ten, t = []; for (let v = Math.ceil(a / step) * step; v <= b + step / 1e6; v += step) t.push(+v.toPrecision(6)); return t; };
+  ticks(x0, x1).forEach(v => draw("text", { x: X(v), y: 240, "text-anchor": "middle" }, v));
+  ticks(y0, y1).forEach(v => draw("text", { x: 36, y: Y(v) + 4, "text-anchor": "end" }, v));
+  lines.forEach(([a, b]) => line(X(a[0]), Y(a[1]), X(b[0]), Y(b[1]), "var(--ink)", 2));
+  const colours = { 1: "var(--hot)", 2: "light-dark(#2456d6,#8fb0ff)", 3: "light-dark(#a86400,#ffd23f)" };
+  points.forEach(p => { draw("circle", { cx: X(p.x), cy: Y(p.y), r: 6, style: "fill:" + (colours[p.group] || "var(--ink)") }); if (p.label != null) draw("text", { x: X(p.x) + 9, y: Y(p.y) - 7 }, String(p.label).slice(0, 14)); });
+  draw("text", { x: 340, y: 257, "text-anchor": "end" }, String(data.x ?? "x").slice(0, 40));
+  draw("text", { x: 8, y: 13 }, String(data.y ?? "y").slice(0, 40));
+  out.append(svg);
+  return true;
+}
+
+function extras(out, t) {
+  const row = add("div", "more", out);
+  if (voice) {
+    const b = add("button", "listen", row, "Listen");
+    b.onclick = () => listen(b, t.text);
+  }
+  const d = add("details", "", row);
+  add("summary", "", d, "Why this reply?");
+  const words = s => s.toLowerCase().replaceAll("_", " ");
+  add("div", "", d, `Move: ${words(t.move)} (${t.why}). Your message was read as: ${words(t.judged)}.${t.reason ? " " + t.reason : ""} Way of explaining: ${words(t.kind)}.`);
+}
+
+async function listen(b, text) {
+  if (speaking === b) { voice.stop(); return; }
+  if (speaking) speaking.textContent = "Listen";
+  speaking = b; b.textContent = "Stop";
+  const say = text.replace(/```plot[\s\S]*?```/g, "").replace(/```\w*|\*\*|`/g, "").replace(/_{2,}/g, "blank").trim().slice(0, 2000);
+  try { await voice.speak(say); } catch (e) { if (e?.code === "not_granted") b.hidden = true; }
+  if (speaking === b) { speaking = null; b.textContent = "Listen"; }
+}
+
+function controls() {
+  const begun = lesson.turns.length > 0;
+  $("send").disabled = !!busy;
+  $("fresh").hidden = !begun && !busy;
+  $("tools").hidden = !begun || lesson.learner.stage === "understood";
+  document.querySelectorAll("#tools button, #retry").forEach(b => { b.disabled = !!busy; });
+  const at = STAGES.indexOf(lesson.learner.stage);
+  [...$("steps").children].forEach((li, i) => { li.className = (i <= at ? "on" : "") + (i === at ? " now" : ""); if (i === at) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current"); });
+  $("box").placeholder = lesson.learner.stage === "understood" ? "Next question" : "Type here";
+}
+
+function show() {
+  $("log").textContent = "";
+  $("start").hidden = lesson.turns.length > 0;
+  $("graded").checked = lesson.learner.graded;
+  for (const t of lesson.turns) {
+    if (t.who === "me") bubble(t.text);
+    else { const out = add("div", "tutor"); render(out, t.text); extras(out, t); }
+  }
+  controls(); if (lesson.turns.length) down();
+}
+
+const fit = () => { const b = $("box"); b.style.height = "auto"; b.style.height = Math.min(150, b.scrollHeight + 4) + "px"; };
+const submit = () => { const t = $("box").value; if (busy || !t.trim()) return; $("box").value = ""; fit(); send(t); };
+$("form").onsubmit = e => { e.preventDefault(); submit(); };
+$("box").oninput = fit;
+$("box").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); submit(); } };
+$("tools").onclick = e => { const say = e.target.dataset.say; if (say) send(say); };
+$("retry").onclick = () => { if (failed) send(failed); };
+$("graded").onchange = e => { lesson.learner.graded = e.target.checked; };
+$("fresh").onclick = () => {
+  if (busy) { $("noteText").textContent = "Let this reply finish first."; return; }
+  const worked = lesson.learner.worked;           // keep what has worked
+  lesson = fresh(); lesson.learner.worked = worked; newProblem(lesson.learner);
+  $("note").hidden = true; save(); show(); $("box").focus();
+};
+for (const q of STARTERS) add("button", "", $("starters"), q).onclick = () => send(q);
+load(); show();
+use("tts").then(t => { voice = t; if (t && !busy) show(); });
+}
+</script>
+</body></html>
