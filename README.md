@@ -154,6 +154,67 @@ python ds_tutor.py                       # scripted demo, incl. the gate
 python tests/test_ds_tutor.py            # 14 checks, no dependencies
 ```
 
+### The stretch tutor
+
+[`stretch_tutor.py`](stretch_tutor.py) builds on the throttle for teaching.
+The goal is not to answer the learner, but to help them reach the answer and
+understand it in the way that works best for them. It reuses the attempt ×
+frustration table and adds four things:
+
+1. **Thinking is the default.** Tiredness, a deadline or "just tell me" make
+   the next step smaller or the help stronger. They don't lead straight to
+   the answer.
+2. **It meets the learner where they are.** If an explanation doesn't land,
+   it tries another kind: a tiny example, a picture, a comparison or code.
+   The next problem starts with the kind that has worked most often.
+3. **It makes room for divergent thinking.** When a learner takes an
+   unexpected route, the tutor asks how they got there before judging it. It
+   checks the reasoning, not the route, and builds on their own picture or
+   comparison.
+4. **It checks understanding.** The learner says the idea in their own words,
+   then uses it on a new case. The new case decides, so clumsy wording never
+   counts against them.
+
+**How it differs from the throttle.** The throttle's Priority-0 override
+removes all friction and answers directly, and that file is unchanged. The
+stretch tutor lowers the effort instead:
+
+| Learner signal | Throttle | Stretch tutor |
+|---|---|---|
+| Exhausted | Direct answer | A break, a saved place and one tiny optional step |
+| "Just tell me" | Direct answer | A worked example with different numbers; the answer if they ask again |
+| Short on time | Direct answer | A worked example with different numbers |
+| Repeats the question | Direct answer | A smaller step and another kind of explanation |
+| Asks for a definition or formula | Direct answer | Direct answer |
+| Graded work (`graded=True`) | No special handling | Never the answer |
+
+**What it can't do yet.** It doesn't judge whether an answer is right. The AI
+or person using it passes that in, and the tutor returns the next move with
+written instructions. It hasn't been tested with real learners. Tutoring
+someone who understands an idea but can't put it into words is left for a
+later version.
+
+**Research behind it**
+
+- In a field experiment with nearly 1,000 high school math students, those
+  who practiced with an ordinary GPT-4 chat did worse once it was taken away
+  than students who never had it. A version with prompts designed to protect
+  learning largely avoided that harm
+  ([Bastani et al., PNAS 2025](https://doi.org/10.1073/pnas.2422633122)).
+- Across 64 studies, prompting learners to explain things to themselves
+  improved learning, with an average effect of 0.55
+  ([Bisra et al., 2018](https://doi.org/10.1007/s10648-018-9434-x)).
+- A 2008 review found no adequate evidence for matching teaching to a
+  person's "learning style"
+  ([Pashler et al.](https://doi.org/10.1111/j.1539-6053.2009.01038.x)).
+  So the tutor tracks which explanations have worked so far and keeps
+  adjusting. It never labels anyone a "visual learner".
+
+```bash
+python stretch_tutor.py                  # scripted demo lesson
+python tests/test_stretch_tutor.py       # 22 checks, no dependencies
+```
+
 ---
 
 ## Pilot Data (N=21)
