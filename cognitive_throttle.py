@@ -6,8 +6,7 @@ The runtime counterpart to the Cognitive Autonomy Bench (CAB). CAB measures
 reads the same spectrum live, from attempt x frustration, and picks the next
 move that keeps the learner thinking.
 
-This version replaces the first throttle, which answered directly whenever
-someone was burned out, rushed or said "just tell me". It works like this:
+The point is not to give the answer, but to stimulate thinking:
 
 1. Thinking is the default. Tiredness, a deadline or "just tell me" change
    how big the next step is. None of them leads straight to the answer.
@@ -20,6 +19,10 @@ someone was burned out, rushed or said "just tell me". It works like this:
 4. It checks understanding. The learner says the idea in their own words, then
    uses it on a new case. The new case is what decides. Clumsy wording is
    never counted as a lack of understanding.
+
+It also watches for thinking traps, both general (correlation vs. causation)
+and from data science (p-hacking), and turns them into questions. It works for
+any subject.
 
 What this file does NOT do: it cannot tell whether an answer is correct. The
 caller (an AI model or a person) judges that and passes in an Assessment. This
@@ -315,6 +318,78 @@ def read_message(message: str, earlier: list[str]) -> Reading:
 
 
 # --------------------------------------------------------------------------
+# Thinking traps worth noticing
+# --------------------------------------------------------------------------
+
+PITFALLS = {
+    # General
+    "correlation_vs_causation": [
+        "correlated with", "correlation", "linked to", "associated with",
+        "causes", "caused by", "leads to",
+    ],
+    "anecdote_as_data": [
+        "i know someone who", "my friend", "worked for me",
+        "in my experience", "one time i",
+    ],
+    "sunk_cost": [
+        "already spent", "already invested", "come this far",
+        "too late to quit", "might as well finish",
+    ],
+    "cherry_picking": [
+        "only the ones that worked", "the best example",
+        "look at this one result",
+    ],
+    "survivorship_bias": [
+        "all the successful", "every winner", "people who made it",
+    ],
+    # Data science
+    "p_hacking": [
+        "ran it again until", "kept testing until", "keep testing until",
+        "tried several tests", "tried a few tests",
+        "tried different tests until", "tested lots of variables",
+        "tested many variables", "removed outliers until",
+        "until it was significant", "until p <", "until the p-value",
+    ],
+    "mishandled_censoring": [
+        "dropped the censored", "dropping the censored",
+        "drop the censored", "removed the censored",
+        "remove the censored", "excluded the censored",
+        "exclude the censored", "treated censored as events",
+        "treated the censored as", "ignored the censoring",
+        "ignore censoring", "dropped patients who left",
+        "removed patients who dropped out", "excluded dropouts",
+        "only patients who finished", "only complete cases",
+    ],
+    "kaplan_meier_misread": [
+        "kaplan-meier proves", "kaplan meier proves",
+        "survival curve proves", "curve proves",
+        "average survival from the curve", "mean survival from the curve",
+        "patients die at exactly", "the curve shows exactly when",
+    ],
+}
+
+# A proportional-hazards flag is about an *absence*: a Cox / hazard-ratio
+# analysis that never mentions checking the assumption.
+PH_ANALYSIS_MARKERS = ["cox", "hazard ratio", "proportional hazards"]
+PH_CHECK_MARKERS = [
+    "schoenfeld", "checked the assumption", "check the assumption",
+    "tested the assumption", "test the assumption", "assumption holds",
+    "verified the assumption", "ph assumption",
+]
+
+
+def flag_pitfalls(text: str) -> list[str]:
+    """Names of the thinking traps whose markers appear in the text."""
+    low = text.lower().replace("\u2019", "'")
+    hits = [name for name, markers in PITFALLS.items()
+            if _has_phrase(low, markers)]
+    if _has_phrase(low, PH_ANALYSIS_MARKERS) and not _has_phrase(
+            low, PH_CHECK_MARKERS):
+        hits.append("unchecked_proportional_hazards")
+    return hits
+
+
+# --------------------------------------------------------------------------
 # The throttle
 # --------------------------------------------------------------------------
 
@@ -325,6 +400,7 @@ class Decision:
     stage: Stage
     why: str
     cab_read: str        # the same message on CAB's reliance spectrum
+    pitfalls: list[str]  # thinking traps that may be in the message
 
     def instructions(self) -> str:
         """Plain-text instructions for the AI writing the next reply."""
@@ -336,6 +412,11 @@ class Decision:
             "on that one instead. Check their reasoning, not their route: a "
             "different method that works is a right answer.",
         ]
+        if self.pitfalls and self.move is not Move.REST:
+            names = ", ".join(p.replace("_", " ") for p in self.pitfalls)
+            lines.append(f"Possible thinking trap: {names}. If it really "
+                         "applies, make your question one that helps them "
+                         "spot it themselves.")
         if self.move not in REVEALING_MOVES:
             lines.append("Do not reveal any answer the learner has not "
                          "reached yet.")
@@ -385,7 +466,8 @@ class CognitiveThrottle:
         self.earlier.append(message)
         self.last_move = move
         cab_read = cab_interpretation(reading.attempt, reading.frustrated)
-        return Decision(move, self.explain_with, self.stage, why, cab_read)
+        return Decision(move, self.explain_with, self.stage, why, cab_read,
+                        flag_pitfalls(message))
 
     # -- step 1: what did the learner just show? ---------------------------
 
@@ -518,40 +600,6 @@ class CognitiveThrottle:
         rung = SUPPORT_LADDER.index(move) + (1 if lever == "up" else -1)
         rung = max(0, min(rung, len(SUPPORT_LADDER) - 1))
         return SUPPORT_LADDER[rung], f"{why}, then shift {lever}"
-
-
-# --------------------------------------------------------------------------
-# Critical-thinking pitfalls (flag proactively, per the throttle spec)
-# --------------------------------------------------------------------------
-
-PITFALLS = {
-    "correlation_vs_causation": [
-        "correlated with", "correlation", "linked to", "associated with",
-        "causes", "caused by", "leads to",
-    ],
-    "anecdote_as_data": [
-        "i know someone who", "my friend", "worked for me",
-        "in my experience", "one time i",
-    ],
-    "sunk_cost": [
-        "already spent", "already invested", "come this far",
-        "too late to quit", "might as well finish",
-    ],
-    "cherry_picking": [
-        "only the ones that worked", "the best example",
-        "look at this one result",
-    ],
-    "survivorship_bias": [
-        "all the successful", "every winner", "people who made it",
-    ],
-}
-
-
-def flag_pitfalls(text: str) -> list[str]:
-    """Light-touch detector: names of pitfalls whose markers appear in text."""
-    low = text.lower()
-    return [name for name, markers in PITFALLS.items()
-            if any(m in low for m in markers)]
 
 
 # --------------------------------------------------------------------------

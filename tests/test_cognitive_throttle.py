@@ -243,6 +243,27 @@ def test_flag_pitfalls():
     assert "sunk_cost" in hits
 
 
+def test_data_science_pitfalls():
+    assert "p_hacking" in flag_pitfalls("I kept testing until it worked")
+    assert "mishandled_censoring" in flag_pitfalls(
+        "I dropped the censored patients")
+    assert "kaplan_meier_misread" in flag_pitfalls("the curve proves it")
+
+
+def test_proportional_hazards_flag_clears_once_checked():
+    flag = "unchecked_proportional_hazards"
+    assert flag in flag_pitfalls("I ran a Cox model")
+    assert flag not in flag_pitfalls(
+        "I ran a Cox model and checked the assumption")
+
+
+def test_pitfalls_become_a_question_not_a_lecture():
+    d = started().decide("I kept testing until it was significant")
+    assert "p hacking" in d.instructions()
+    assert "spot it themselves" in d.instructions()
+    assert "thinking trap" not in started().decide("3").instructions()
+
+
 if __name__ == "__main__":
     tests = [(name, fn) for name, fn in sorted(globals().items())
              if name.startswith("test_") and callable(fn)]
